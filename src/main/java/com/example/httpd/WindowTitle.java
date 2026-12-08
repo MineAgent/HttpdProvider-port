@@ -15,18 +15,20 @@ import org.apache.logging.log4j.Logger;
  * <p>There is deliberately no platform specific code: the title is written through
  * {@link Window#setTitle(String)} (see {@code WindowTitleMixin}), which is the single place every
  * title change goes through, including Minecraft's own {@code updateTitle()} after joining or
- * leaving a world. The native window backend behind that call is GLFW on Minecraft 26.2 and SDL on
- * 26.3, so reading the native title is left out entirely - the mixin is backend neutral. The
- * suffix is applied once at startup by {@link #refresh()} so the very first title - the one the
- * window is created with - carries it as well.</p>
+ * leaving a world. Minecraft 1.21.1 uses GLFW for the window, and the mixin decorates the Java
+ * method rather than the native call, so no {@code glfwSetWindowTitle}, {@code user32!SetWindowText},
+ * X11 or Wayland branch is needed. The suffix is applied once at startup by {@link #refresh()} so
+ * the very first title - the one the window is created with - carries it as well.</p>
  *
- * <p>When the port could not be bound (a second instance), {@link HttpdProvider#isRunning()} is
- * false and the title is left completely alone.</p>
+ * <p>The native title is never read back: that would only repeat what {@link #decorate} already
+ * knows, and keeps the code usable across window backends. When the port could not be bound (a
+ * second instance), {@link HttpdProvider#isRunning()} is false and the title is left completely
+ * alone.</p>
  */
 public final class WindowTitle {
 	private static final Logger LOG = LogManager.getLogger("httpd");
 
-	/** Appended to whatever title the game computes, for example {@code Minecraft 26.2 - 3420}. */
+	/** Appended to whatever title the game computes, for example {@code Minecraft 1.21.1 - 3420}. */
 	public static final String SUFFIX = " - " + HttpdProvider.PORT;
 
 	private WindowTitle() {
@@ -48,13 +50,13 @@ public final class WindowTitle {
 
 	/**
 	 * Re-applies the current title once, right after the server came up. The window carries a title
-	 * that was computed before the mods' entrypoints ran, so without this the suffix would only show
-	 * up at the first later title update (joining or leaving a world).
+	 * that may have been computed before this mod's entrypoint ran, so without this the suffix would
+	 * only show up at the first later title update (joining or leaving a world).
 	 *
-	 * <p>The client entrypoints run inside {@code Minecraft}'s constructor, before the window is
-	 * created, so this cannot touch the title directly: {@link Minecraft#execute} queues it for the
-	 * render thread, where it runs on the first tick with the window up. Window title changes have
-	 * to happen on that thread for both the GLFW (26.2) and SDL (26.3) backends.</p>
+	 * <p>The mod constructor may run before the window exists, so this cannot touch the title
+	 * directly: {@link Minecraft#execute} queues it for the render thread, where it runs on the first
+	 * tick with the window up. GLFW requires its window functions to be called from that thread
+	 * anyway.</p>
 	 */
 	static void refresh() {
 		Minecraft minecraft = Minecraft.getInstance();

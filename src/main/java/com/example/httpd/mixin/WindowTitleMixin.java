@@ -10,12 +10,13 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
 
 /**
- * Rewrites the title on its way into GLFW.
+ * Rewrites the title on its way into the window backend.
  *
  * <p>{@code Window#setTitle} is the narrowest hook that catches <em>every</em> title change - the
  * one Minecraft makes from {@code Minecraft#updateTitle()} when a world is joined or left, and any
- * other mod that sets its own title - without touching the native window handle itself. The mixin
- * is bytecode level and therefore as platform neutral as the GLFW call it decorates.</p>
+ * other mod that sets its own title - without touching the native window handle itself. Minecraft
+ * 1.21.1 implements that method with GLFW, but the mixin works at bytecode level and therefore does
+ * not depend on the backend at all.</p>
  */
 @Mixin(Window.class)
 public class WindowTitleMixin {

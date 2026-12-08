@@ -1,5 +1,6 @@
 plugins {
-	id 'net.fabricmc.fabric-loom' version "${loom_version}"
+	id 'java'
+	id 'net.neoforged.moddev' version "${moddev_version}"
 }
 
 version = project.version
@@ -9,40 +10,46 @@ base {
 	archivesName = project.archives_base_name
 }
 
-repositories {
-	mavenCentral()
+java {
+	// NeoForge 21.1 (Minecraft 1.21.1) runs on Java 21.
+	toolchain {
+		languageVersion = JavaLanguageVersion.of(21)
+	}
+	withSourcesJar()
 }
 
-dependencies {
-	// Minecraft 26.1+ ships unobfuscated (official names), so Loom needs no `mappings` dependency.
-	minecraft "com.mojang:minecraft:${project.minecraft_version}"
+neoForge {
+	version = project.neoforge_version
 
-	// Only the loader is needed (no Fabric API dependency).
-	implementation "net.fabricmc:fabric-loader:${project.loader_version}"
-}
+	runs {
+		client {
+			client()
+		}
+	}
 
-processResources {
-	def modVersion = project.version
-	inputs.property "version", modVersion
-
-	filesMatching("fabric.mod.json") {
-		expand "version": modVersion
+	mods {
+		"${project.mod_id}" {
+			sourceSet sourceSets.main
+		}
 	}
 }
 
 tasks.withType(JavaCompile).configureEach {
-	it.options.release = 25
-	it.options.encoding = "UTF-8"
+	options.release = 21
+	options.encoding = 'UTF-8'
 }
 
-java {
-	sourceCompatibility = JavaVersion.VERSION_25
-	targetCompatibility = JavaVersion.VERSION_25
-	withSourcesJar()
-}
-
-// Minecraft 26.1+ is unobfuscated, so there is no remapJar step: the plain jar is loadable.
-// If a Loom version does provide remapJar, name it consistently.
-tasks.matching { it.name == 'remapJar' }.configureEach {
-	archiveFileName = "httpdprovider-${project.version}.jar"
+processResources {
+	def props = [
+			mod_id                       : project.mod_id,
+			version                      : project.version,
+			minecraft_version            : project.minecraft_version,
+			minecraft_version_range      : project.minecraft_version_range,
+			neoforge_version             : project.neoforge_version,
+			neoforge_loader_version_range: project.neoforge_loader_version_range,
+	]
+	inputs.properties props
+	filesMatching('META-INF/neoforge.mods.toml') {
+		expand props
+	}
 }

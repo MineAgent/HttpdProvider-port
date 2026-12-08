@@ -1,0 +1,29 @@
+modLoader = "javafml"
+loaderVersion = "${neoforge_loader_version_range}"
+license = "LGPL-3.0-only"
+
+[[mods]]
+modId = "${mod_id}"
+version = "${version}"
+displayName = "MGHttpdProvider"
+authors = "MineAgent"
+description = '''Shared HTTP server bound to 127.0.0.1:3420 that other client mods register path prefixes on (/ctl for mcctl, /aif for AdvancedInfoFetcher). GET / lists the endpoints that are mounted right now. When the client exits the provider stops its own server, so the non-daemon HTTP dispatcher cannot keep the JVM alive; it does not end the JVM and does not hide other mods' non-daemon threads.'''
+displayURL = "https://github.com/MineAgent/HttpdProvider"
+issueTrackerURL = "https://github.com/MineAgent/HttpdProvider/issues"
+
+[[mixins]]
+config = "httpdprovider.mixins.json"
+
+[[dependencies.${mod_id}]]
+modId = "neoforge"
+type = "required"
+versionRange = "[${neoforge_version},)"
+ordering = "NONE"
+side = "CLIENT"
+
+[[dependencies.${mod_id}]]
+modId = "minecraft"
+type = "required"
+versionRange = "${minecraft_version_range}"
+ordering = "NONE"
+side = "CLIENT"

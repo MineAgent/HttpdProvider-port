@@ -3,7 +3,10 @@
 
 package com.example.httpd;
 
-import net.fabricmc.api.ClientModInitializer;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.fml.common.Mod;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.common.NeoForge;
 
 /**
  * Client entrypoint: brings up the shared HTTP server and arms the exit watcher.
@@ -11,9 +14,11 @@ import net.fabricmc.api.ClientModInitializer;
  * <p>The server itself starts lazily from {@link HttpdProvider#register}, so this entrypoint may
  * run before or after the mods that register on it.</p>
  */
-public class HttpdProviderMod implements ClientModInitializer {
-	@Override
-	public void onInitializeClient() {
+@Mod(value = HttpdProviderMod.MOD_ID, dist = Dist.CLIENT)
+public final class HttpdProviderMod {
+	public static final String MOD_ID = "httpdprovider";
+
+	public HttpdProviderMod() {
 		// HttpServer's "HTTP-Dispatcher" thread is not a daemon, and the JVM only exits once every
 		// non-daemon thread has finished. Stopping the server when the render thread is gone removes
 		// that thread, so a normal quit really is a normal quit - no 15 s wait, no post-main watchdog
@@ -29,6 +34,11 @@ public class HttpdProviderMod implements ClientModInitializer {
 		ClientExitWatcher.onClientExit(HttpdProvider::stop);
 		// Also tear down on a real JVM shutdown (crash, SIGTERM, System.exit elsewhere, ...).
 		Runtime.getRuntime().addShutdownHook(new Thread(HttpdProvider::stop, "httpd-shutdown"));
+
+		// The watcher has to know which thread the client loop runs on. 1.21.1 keeps
+		// Minecraft#getRunningThread() protected and has no public equivalent, so the render thread
+		// is remembered from the first client tick instead of being asked for.
+		NeoForge.EVENT_BUS.addListener((ClientTickEvent.Post event) -> ClientExitWatcher.captureClientThread());
 
 		// Start last: when the port is taken, start() logs a SEVERE line and the mods registering
 		// afterwards simply stay unregistered - the game keeps running and still exits cleanly.

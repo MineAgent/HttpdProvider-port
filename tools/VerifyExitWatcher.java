@@ -10,8 +10,7 @@ import java.util.stream.Collectors;
 
 /**
  * Headless check of what {@code ClientExitWatcher} does after the client thread ends - with the real
- * watcher, a real {@code HttpdProvider} server and a stub {@code net.minecraft.client.Minecraft}
- * ({@code tools/stub/}), no game and no window.
+ * watcher and a real {@code HttpdProvider} server, no game and no window.
  *
  * <p>Two modes, both of which must be judged from the outside because the interesting assertion is
  * "the JVM was <em>not</em> ended for us":</p>
@@ -29,9 +28,9 @@ import java.util.stream.Collectors;
  *
  * <pre>
  * LOG4J_API=~/.minecraft/libraries/org/apache/logging/log4j/log4j-api/2.26.0/log4j-api-2.26.0.jar
- * javac --release 25 -encoding UTF-8 -cp "$LOG4J_API" -d /tmp/httpd-verify \
+ * javac --release 21 -encoding UTF-8 -cp "$LOG4J_API" -d /tmp/httpd-verify \
  *   src/main/java/com/example/httpd/{HttpdProvider,PathHandler,ProviderThreads,ClientExitWatcher}.java \
- *   tools/VerifyExitWatcher.java tools/stub/net/minecraft/client/Minecraft.java
+ *   tools/VerifyExitWatcher.java
  * java -cp "/tmp/httpd-verify:$LOG4J_API" VerifyExitWatcher clean
  * java -cp "/tmp/httpd-verify:$LOG4J_API" VerifyExitWatcher foreign
  * </pre>
@@ -60,12 +59,13 @@ public final class VerifyExitWatcher {
 		}
 		System.out.println("MARK server started");
 
-		// Stands in for the render thread: it returns shortly, exactly like a closed window.
+		// Stands in for the render thread: it registers itself with the watcher (the mod entrypoint
+		// does that on the first client tick), then returns shortly, exactly like a closed window.
 		Thread render = new Thread(() -> {
+			ClientExitWatcher.captureClientThread();
 			sleep(300L);
 			System.out.println("MARK render thread returned");
 		}, "Render thread");
-		new net.minecraft.client.Minecraft(render);
 		render.start();
 
 		ClientExitWatcher.onClientExit(() -> {

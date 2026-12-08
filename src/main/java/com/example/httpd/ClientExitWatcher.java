@@ -3,9 +3,11 @@
 
 package com.example.httpd;
 
-import net.minecraft.client.Minecraft;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
+
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
 
 /**
  * Tears this mod's own server down as soon as the Minecraft client has exited. It never ends the
@@ -26,12 +28,14 @@ import org.apache.logging.log4j.Logger;
  *
  * <p>The entrypoint also installs a shutdown hook that runs the same teardown, so a real JVM
  * shutdown (crash, SIGTERM, {@code System.exit} somewhere else) releases the port as well.</p>
+ *
+ * <p>Finding the client thread: Minecraft 1.21.1 has no public {@code getRunningThread()}, and this
+ * class stays free of Minecraft types on purpose (so {@code tools/VerifyExitWatcher.java} can check
+ * it in a plain JVM). The mod entrypoint therefore calls {@link #captureClientThread()} from the
+ * first client tick, and the watcher simply waits for that thread object.</p>
  */
 public final class ClientExitWatcher {
 	private static final Logger LOG = LogManager.getLogger("httpd");
-
-	/** How often to look for a running client while the game is still starting up. */
-	private static final long POLL_MS = 100L;
 
 	/**
 	 * How long to wait for this mod's own threads to disappear after the teardown. Small on purpose:
@@ -39,7 +43,18 @@ public final class ClientExitWatcher {
 	 */
 	private static final long OWN_THREADS_TIMEOUT_MS = 2000L;
 
+	/** The thread running the client loop; completed by the mod entrypoint on the first tick. */
+	private static final CompletableFuture<Thread> CLIENT_THREAD = new CompletableFuture<>();
+
 	private ClientExitWatcher() {
+	}
+
+	/**
+	 * Remembers the calling thread as the client (render) thread. Called from the mod entrypoint's
+	 * first client tick; later calls are ignored.
+	 */
+	public static void captureClientThread() {
+		CLIENT_THREAD.complete(Thread.currentThread());
 	}
 
 	/**
@@ -52,9 +67,20 @@ public final class ClientExitWatcher {
 	 */
 	public static void onClientExit(Runnable onExit) {
 		Thread watcher = new Thread(() -> {
+			Thread client;
 			try {
-				Thread client = awaitClientThread();
-				LOG.debug("watching client thread " + client.getName() + " for exit");
+				client = CLIENT_THREAD.get();
+			} catch (InterruptedException e) {
+				// A real JVM shutdown is already under way; the shutdown hook does the teardown.
+				Thread.currentThread().interrupt();
+				return;
+			} catch (ExecutionException e) {
+				LOG.error("could not identify the client thread", e);
+				return;
+			}
+
+			LOG.debug("watching client thread " + client.getName() + " for exit");
+			try {
 				client.join();
 			} catch (InterruptedException e) {
 				Thread.currentThread().interrupt();
@@ -89,23 +115,6 @@ public final class ClientExitWatcher {
 			LOG.error("this mod's own non-daemon thread(s) are still alive: "
 					+ ProviderThreads.describe(ProviderThreads.ownThreads())
 					+ " - the JVM cannot exit until they do");
-		}
-	}
-
-	/**
-	 * @return the render thread, i.e. the thread running {@code Minecraft#run()}. The client is
-	 *         resolved lazily because this runs before/while {@code Minecraft} is constructed.
-	 */
-	private static Thread awaitClientThread() throws InterruptedException {
-		while (true) {
-			Minecraft minecraft = Minecraft.getInstance();
-			if (minecraft != null) {
-				Thread client = minecraft.getRunningThread();
-				if (client != null) {
-					return client;
-				}
-			}
-			Thread.sleep(POLL_MS);
 		}
 	}
 }

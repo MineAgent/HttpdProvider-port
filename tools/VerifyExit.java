@@ -42,7 +42,7 @@ import java.util.stream.Collectors;
  *
  * <pre>
  * LOG4J_API=~/.minecraft/libraries/org/apache/logging/log4j/log4j-api/2.26.0/log4j-api-2.26.0.jar
- * javac --release 25 -encoding UTF-8 -cp "$LOG4J_API" -d /tmp/httpd-verify \
+ * javac --release 21 -encoding UTF-8 -cp "$LOG4J_API" -d /tmp/httpd-verify \
  *   src/main/java/com/example/httpd/{HttpdProvider,PathHandler,ProviderThreads}.java tools/VerifyExit.java
  * java -cp "/tmp/httpd-verify:$LOG4J_API" VerifyExit
  * </pre>
